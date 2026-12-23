@@ -1,0 +1,403 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Fold-in</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Courier+Prime:wght@400;700&family=Bodoni+Moda:ital,opsz,wght@0,6..96,900;1,6..96,500&display=swap" rel="stylesheet">
+<style>
+:root{--desk:#17130f;--paper:#f1e8d5;--paper2:#e6dac0;--ink:#221d18;--red:#d4432b;--blue:#1f5f8b;--muted:#a4977f}
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:var(--desk) radial-gradient(ellipse at 50% -10%,#3a2e22 0,transparent 65%);color:var(--paper);font-family:'Courier Prime',Courier,monospace;min-height:100vh;padding:20px 14px 60px}
+main{max-width:860px;margin:auto}
+h1{font:900 clamp(52px,15vw,110px)/.95 'Bodoni Moda',Didot,serif;text-align:center;letter-spacing:-.03em;margin:10px 0 4px}
+h1 span{display:inline-block;color:var(--red);transform:skewY(-9deg) translateY(.03em)}
+.sub{text-align:center;color:var(--muted);font:italic 500 17px 'Bodoni Moda',serif;margin-bottom:26px}
+.sources{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+@media(max-width:620px){.sources{grid-template-columns:1fr}}
+.src{background:var(--paper);color:var(--ink);padding:14px;border-top:7px solid var(--red);box-shadow:0 10px 30px #0008}
+.src.b{border-color:var(--blue)}
+.src.over{outline:3px dashed var(--red);outline-offset:4px}
+.src h2{font:900 22px 'Bodoni Moda',serif;display:flex;justify-content:space-between;align-items:baseline;gap:8px}
+.name{font:13px 'Courier Prime',monospace;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+.row{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-top:10px}
+button,.file{font:700 13px 'Courier Prime',monospace;background:transparent;color:inherit;border:1.5px solid currentColor;padding:8px 11px;cursor:pointer;border-radius:2px}
+button:hover,.file:hover{background:var(--ink);color:var(--paper);border-color:var(--ink)}
+button:focus-visible,.file:focus-within,textarea:focus-visible,input:focus-visible{outline:3px solid var(--red);outline-offset:2px}
+.file input{position:absolute;opacity:0;width:1px;height:1px}
+.pg{width:64px;font:700 14px 'Courier Prime',monospace;background:var(--paper2);border:0;padding:8px;text-align:center}
+textarea{width:100%;font:14px/1.5 'Courier Prime',monospace;color:var(--ink);background:var(--paper2);border:0;padding:10px;resize:vertical}
+.paste{display:none;margin-top:10px}
+.controls{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:14px;margin:22px 0 16px;font-size:13px}
+.controls label{display:block}
+.controls output{float:right;font-weight:700;color:var(--red)}
+input[type=range]{width:100%;accent-color:var(--red);margin-top:8px}
+.check{display:flex!important;gap:8px;align-items:center;cursor:pointer}
+input[type=checkbox]{accent-color:var(--red);width:17px;height:17px}
+.bar{display:flex;gap:8px;flex-wrap:wrap;justify-content:center;margin-bottom:20px}
+.big{background:var(--red);border-color:var(--red);color:#fff;font-size:17px;padding:13px 28px}
+.sheet{position:relative;background:var(--paper);color:var(--ink);padding:30px 18px;box-shadow:0 22px 60px #000a;perspective:1400px;overflow:hidden}
+#page{position:relative;margin:auto;width:max-content;max-width:100%;white-space:pre;line-height:1.55;cursor:col-resize;touch-action:pan-y}
+#page .l{display:flex}
+#page .h{display:inline-block;transform-origin:right center}
+#page .r{transform-origin:left center}
+#page.anim .a{animation:foldA .8s cubic-bezier(.3,.7,.2,1) both}
+#page.anim .r{animation:foldB .8s cubic-bezier(.3,.7,.2,1) both}
+@keyframes foldA{from{transform:rotateY(75deg);opacity:0}}
+@keyframes foldB{from{transform:rotateY(-75deg);opacity:0}}
+@media(prefers-reduced-motion:reduce){#page .h{animation:none!important}}
+.tint .a{color:#a5301c}.tint .r{color:var(--blue)}
+#crease{position:absolute;top:-30px;bottom:-30px;width:36px;margin-left:-18px;pointer-events:none;background:linear-gradient(90deg,transparent,#0000000d 45%,#0004 50%,#fff9 53%,transparent)}
+.empty{white-space:normal;text-align:center;font:italic 500 19px 'Bodoni Moda',serif;padding:50px 0;cursor:default}
+section{margin-top:34px}
+section h2{font:900 26px 'Bodoni Moda',serif;margin-bottom:10px}
+section .row button:hover{background:var(--paper);color:var(--ink)}
+#status{position:fixed;left:50%;bottom:14px;transform:translateX(-50%);background:var(--red);color:#fff;padding:9px 16px;font-size:13px;display:none;max-width:92%;z-index:5}
+</style>
+</head>
+<body>
+<main>
+<h1>Fold<span>–</span>in</h1>
+<p class="sub">Due pagine, una piega, un terzo testo</p>
+
+<div class="sources" id="sources"></div>
+
+<div class="controls">
+  <label>Piega <output id="oFold"></output><input type="range" id="fold" min="15" max="85"></label>
+  <label>Battute per riga <output id="oWidth"></output><input type="range" id="width" min="30" max="70"></label>
+  <label>Righe per pagina <output id="oLines"></output><input type="range" id="lines" min="8" max="45"></label>
+  <div>
+    <label class="check"><input type="checkbox" id="whole">Non spezzare le parole</label><br>
+    <label class="check"><input type="checkbox" id="tint">Colora le provenienze</label>
+  </div>
+</div>
+
+<div class="bar">
+  <button class="big" id="go">Piega</button>
+  <button id="random">Pagine a caso</button>
+  <button id="swap">Inverti A e B</button>
+</div>
+
+<div class="sheet"><div id="page"></div></div>
+
+<section>
+  <h2>Ritocco</h2>
+  <textarea id="edit" rows="12" placeholder="Qui arriva il testo piegato, da correggere a piacere"></textarea>
+  <div class="row">
+    <button id="copy">Copia</button>
+    <button id="save">Aggiungi al quaderno</button>
+    <button id="toA">Usa come fonte A</button>
+    <button id="toB">Usa come fonte B</button>
+  </div>
+</section>
+
+<section>
+  <h2>Quaderno</h2>
+  <textarea id="book" rows="10" placeholder="Le pagine conservate"></textarea>
+  <div class="row">
+    <button id="dl">Scarica .txt</button>
+    <button id="clear">Svuota</button>
+  </div>
+</section>
+</main>
+<div id="status" role="status"></div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+<script>
+const $ = id => document.getElementById(id);
+const KEY = 'foldin-v1';
+const src = [{name:'',text:'',page:1},{name:'',text:'',page:1}];
+const cfg = {fold:50,width:52,lines:28,whole:false,tint:true,book:''};
+const cache = [null,null];
+
+function say(msg, ms=2600){
+  const s=$('status'); s.textContent=msg; s.style.display='block';
+  clearTimeout(say.t); say.t=setTimeout(()=>s.style.display='none',ms);
+}
+function persist(){
+  try{ localStorage.setItem(KEY, JSON.stringify({cfg,src})); }
+  catch(e){
+    try{ localStorage.setItem(KEY, JSON.stringify({cfg,src:src.map(s=>s.text.length>400000?{name:'',text:'',page:1}:s)})); }catch(_){}
+  }
+}
+try{
+  const d=JSON.parse(localStorage.getItem(KEY));
+  if(d){ Object.assign(cfg,d.cfg); d.src.forEach((s,i)=>Object.assign(src[i],s)); }
+}catch(e){}
+
+/* ---------- lettura dei formati ---------- */
+const blocks = 'p,div,h1,h2,h3,h4,h5,h6,li,blockquote,tr,br,section,title';
+function htmlToText(html){
+  const d=new DOMParser().parseFromString(html,'text/html');
+  d.querySelectorAll('script,style,head').forEach(n=>n.remove());
+  d.querySelectorAll(blocks).forEach(n=>n.after('\n'));
+  return d.body.textContent;
+}
+const xml = s => new DOMParser().parseFromString(s,'application/xml');
+const tags = (node,name) => [...node.getElementsByTagNameNS('*',name)];
+
+async function readEpub(buf){
+  const z=await JSZip.loadAsync(buf);
+  const cont=xml(await z.file('META-INF/container.xml').async('string'));
+  const opfPath=tags(cont,'rootfile')[0].getAttribute('full-path');
+  const opf=xml(await z.file(opfPath).async('string'));
+  const base=opfPath.slice(0,opfPath.lastIndexOf('/')+1);
+  const items={};
+  tags(opf,'item').forEach(i=>items[i.getAttribute('id')]=i.getAttribute('href'));
+  let out='';
+  for(const ref of tags(opf,'itemref')){
+    const href=items[ref.getAttribute('idref')];
+    if(!href) continue;
+    const path=new URL(href,'http://x/'+base).pathname.slice(1);
+    const f=z.file(decodeURIComponent(path));
+    if(f) out+=htmlToText(await f.async('string'))+'\n';
+  }
+  return out;
+}
+async function readDocx(buf){
+  const z=await JSZip.loadAsync(buf);
+  const d=xml(await z.file('word/document.xml').async('string'));
+  return tags(d,'p').map(p=>[...p.getElementsByTagName('*')].map(n=>
+    n.localName==='t'?n.textContent:(n.localName==='tab'||n.localName==='br')?' ':'').join('')).join('\n');
+}
+async function readOdt(buf){
+  const z=await JSZip.loadAsync(buf);
+  const d=xml(await z.file('content.xml').async('string'));
+  const walk=n=>{
+    if(n.nodeType===3) return n.nodeValue;
+    if(['s','tab','line-break'].includes(n.localName)) return ' ';
+    const t=[...n.childNodes].map(walk).join('');
+    return ['p','h'].includes(n.localName)?t+'\n':t;
+  };
+  return walk(tags(d,'text')[0]);
+}
+async function readPdf(buf){
+  pdfjsLib.GlobalWorkerOptions.workerSrc='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+  const doc=await pdfjsLib.getDocument({data:buf}).promise;
+  let out='';
+  for(let i=1;i<=doc.numPages;i++){
+    const c=await (await doc.getPage(i)).getTextContent();
+    out+=c.items.map(t=>t.str+(t.hasEOL?'\n':'')).join('')+'\n';
+  }
+  // le righe del PDF vengono ricucite
+  return out.replace(/(\p{L})-\n(\p{Ll})/gu,'$1$2').replace(/([^.!?:»”\n])\n/g,'$1 ');
+}
+function readRtf(t){
+  const cp1252=new TextDecoder('windows-1252');
+  let out='', skip=0, depth=0, uc=0;
+  const re=/\\'([0-9a-f]{2})|\\u(-?\d+) ?|\\([a-z]+)(-?\d+)? ?|\\(.)|([{}])|[\r\n]+|([^\\{}\r\n])/gi;
+  let m;
+  while((m=re.exec(t))){
+    const [,hex,uni,word,,sym,brace,ch]=m;
+    if(brace==='{'){depth++;continue}
+    if(brace==='}'){ if(skip&&depth===skip) skip=0; depth--; continue}
+    if(sym==='*'||/^(fonttbl|colortbl|stylesheet|info|pict|header|footer|listtable)$/.test(word)){ skip=skip||depth; continue}
+    if(skip) continue;
+    if(hex){ if(uc>0){uc--;continue} out+=cp1252.decode(new Uint8Array([parseInt(hex,16)])); }
+    else if(uni){ out+=String.fromCharCode((+uni+65536)%65536); uc=1; }
+    else if(word==='par'||word==='line') out+='\n';
+    else if(word==='tab') out+=' ';
+    else if(ch){ if(uc>0){uc--;continue} out+=ch; }
+    else if(sym&&'\\{}'.includes(sym)) out+=sym;
+  }
+  return out;
+}
+function decode(buf){
+  try{ return new TextDecoder('utf-8',{fatal:true}).decode(buf); }
+  catch(e){ return new TextDecoder('windows-1252').decode(buf); }
+}
+async function readFile(file){
+  const ext=file.name.split('.').pop().toLowerCase();
+  const buf=await file.arrayBuffer();
+  if(ext==='pdf') return readPdf(buf);
+  if(ext==='epub') return readEpub(buf);
+  if(ext==='docx') return readDocx(buf);
+  if(ext==='odt') return readOdt(buf);
+  if(ext==='doc') throw new Error('Il vecchio .doc va salvato come .docx');
+  const t=decode(buf);
+  if(ext==='rtf') return readRtf(t);
+  if(/^x?html?$/.test(ext)) return htmlToText(t);
+  if(ext==='fb2') return tags(xml(t),'p').map(p=>p.textContent).join('\n');
+  return t;
+}
+
+/* ---------- impaginazione ---------- */
+function justify(words,w){
+  if(words.length<2) return words.join('').padEnd(w);
+  let gap=w-words.reduce((n,x)=>n+x.length,0), out='';
+  words.forEach((x,i)=>{
+    out+=x;
+    const left=words.length-1-i;
+    if(left){ const s=Math.ceil(gap/left); out+=' '.repeat(s); gap-=s; }
+  });
+  return out;
+}
+function wrap(text,w){
+  const rows=[];
+  for(const par of text.normalize('NFC').split(/\n+/)){
+    let line=[], len=0;
+    for(let word of par.split(/\s+/).filter(Boolean)){
+      while(word.length>w){
+        if(line.length){rows.push(line.join(' ').padEnd(w));line=[];len=0}
+        rows.push(word.slice(0,w)); word=word.slice(w);
+      }
+      if(line.length && len+1+word.length>w){ rows.push(justify(line,w)); line=[]; len=0; }
+      len+=(line.length?1:0)+word.length; line.push(word);
+    }
+    if(line.length) rows.push(line.join(' ').padEnd(w));
+  }
+  return rows;
+}
+function rowsOf(i){
+  const c=cache[i];
+  if(c&&c.text===src[i].text&&c.w===cfg.width) return c.rows;
+  const rows=wrap(src[i].text,cfg.width);
+  cache[i]={text:src[i].text,w:cfg.width,rows};
+  return rows;
+}
+const pages = i => Math.max(1,Math.ceil(rowsOf(i).length/cfg.lines));
+
+function cut(row,col){
+  if(!cfg.whole||row[col-1]===' '||row[col]===' ') return col;
+  for(let d=1;d<row.length;d++){
+    if(row[col-d]===' ') return col-d;
+    if(row[col+d]===' ') return col+d;
+  }
+  return col;
+}
+
+/* ---------- piega ---------- */
+const esc = s => s.replace(/&/g,'&amp;').replace(/</g,'&lt;');
+function render(animate, write=true){
+  const page=$('page');
+  cfg.width=+$('width').value; cfg.lines=+$('lines').value; cfg.fold=+$('fold').value;
+  cfg.whole=$('whole').checked; cfg.tint=$('tint').checked;
+  $('oFold').textContent=cfg.fold+'%'; $('oWidth').textContent=cfg.width; $('oLines').textContent=cfg.lines;
+  src.forEach((s,i)=>{
+    s.page=Math.min(Math.max(1,s.page),pages(i));
+    $('pg'+i).value=s.page; $('tot'+i).textContent='/ '+pages(i);
+    $('name'+i).textContent=s.name?s.name:'vuota';
+  });
+  persist();
+  if(!src[0].text||!src[1].text){
+    page.className='empty'; page.style.fontSize='';
+    page.textContent='Carica o incolla le due fonti';
+    return;
+  }
+  const [A,B]=src.map((s,i)=>rowsOf(i).slice((s.page-1)*cfg.lines,s.page*cfg.lines));
+  const col=Math.round(cfg.width*cfg.fold/100), plain=[];
+  let html='';
+  for(let n=0;n<Math.max(A.length,B.length);n++){
+    const a=(A[n]||'').padEnd(cfg.width), b=(B[n]||'').padEnd(cfg.width);
+    let left=a.slice(0,cut(a,col)), right=b.slice(cut(b,col));
+    if(cfg.whole){
+      left=left.trimEnd(); right=right.trimStart();
+      if(left&&right) left+=' ';
+      left=left.padStart(col);
+    }
+    plain.push((left+right).replace(/\s+/g,' ').trim());
+    const delay=`animation-delay:${n*18}ms`;
+    html+=`<div class="l"><span class="h a" style="${delay}">${esc(left)}</span><span class="h r" style="${delay}">${esc(right)}</span></div>`;
+  }
+  page.className=(cfg.tint?'tint ':'')+(animate?'anim':'');
+  page.innerHTML=html+`<div id="crease" style="left:${col}ch"></div>`;
+  fit();
+  if(write) $('edit').value=plain.join('\n');
+}
+function fit(){
+  const page=$('page'); if(page.classList.contains('empty')) return;
+  const avail=page.parentElement.clientWidth-36;
+  const chars=Math.max(cfg.width,...[...page.querySelectorAll('.l')].map(l=>l.textContent.length));
+  page.style.fontSize=Math.min(17,avail/(chars*.601))+'px';
+}
+addEventListener('resize',fit);
+
+/* ---------- fonti ---------- */
+function setSource(i,name,text){
+  text=text.replace(/\r/g,'').replace(/\u00ad/g,'').trim();
+  if(!text){ say('Nessun testo trovato (PDF scansionato?)',5000); return; }
+  Object.assign(src[i],{name,text,page:1});
+  render(true);
+}
+async function load(i,file){
+  if(!file) return;
+  say('Leggo '+file.name+'…',60000);
+  try{ setSource(i,file.name,await readFile(file)); say('Fonte '+'AB'[i]+' caricata'); }
+  catch(e){ say('Lettura non riuscita: '+e.message,6000); }
+}
+['A','B'].forEach((L,i)=>{
+  const el=document.createElement('div');
+  el.className='src'+(i?' b':'');
+  el.innerHTML=`<h2>Fonte ${L}<span class="name" id="name${i}"></span></h2>
+  <div class="row">
+    <label class="file">Carica<input type="file" id="f${i}" accept=".txt,.md,.pdf,.epub,.docx,.doc,.odt,.rtf,.html,.htm,.xhtml,.fb2,.csv,.srt"></label>
+    <button id="pbtn${i}">Incolla</button>
+    <button id="copyother${i}">Come ${'BA'[i]}</button>
+  </div>
+  <div class="row">
+    <button id="prev${i}" aria-label="Pagina precedente">‹</button>
+    <input class="pg" type="number" id="pg${i}" min="1" aria-label="Pagina fonte ${L}">
+    <span id="tot${i}"></span>
+    <button id="next${i}" aria-label="Pagina successiva">›</button>
+  </div>
+  <div class="paste" id="paste${i}"><textarea rows="6" id="ta${i}" placeholder="Incolla il testo"></textarea><div class="row"><button id="ok${i}">Usa questo testo</button></div></div>`;
+  $('sources').append(el);
+  $('f'+i).onchange=e=>{load(i,e.target.files[0]); e.target.value=''};
+  el.ondragover=e=>{e.preventDefault();el.classList.add('over')};
+  el.ondragleave=()=>el.classList.remove('over');
+  el.ondrop=e=>{e.preventDefault();el.classList.remove('over');load(i,e.dataTransfer.files[0])};
+  $('pbtn'+i).onclick=()=>{const p=$('paste'+i);p.style.display=p.style.display==='block'?'none':'block'};
+  $('ok'+i).onclick=()=>{setSource(i,'testo incollato',$('ta'+i).value);$('paste'+i).style.display='none'};
+  $('copyother'+i).onclick=()=>{
+    const o=src[1-i];
+    if(!o.text) return say('La fonte '+'BA'[i]+' è vuota');
+    Object.assign(src[i],{name:o.name,text:o.text,page:o.page+1}); render(true);
+  };
+  $('prev'+i).onclick=()=>{src[i].page--;render(true)};
+  $('next'+i).onclick=()=>{src[i].page++;render(true)};
+  $('pg'+i).onchange=e=>{src[i].page=+e.target.value||1;render(true)};
+});
+
+/* ---------- comandi ---------- */
+Object.entries({fold:cfg.fold,width:cfg.width,lines:cfg.lines}).forEach(([k,v])=>{$(k).value=v;$(k).oninput=()=>render(false)});
+['whole','tint'].forEach(k=>{$(k).checked=cfg[k];$(k).onchange=()=>render(false,k!=='tint')});
+$('go').onclick=()=>{render(true);document.querySelector('.sheet').scrollIntoView({behavior:'smooth',block:'nearest'})};
+$('random').onclick=()=>{src.forEach((s,i)=>s.page=1+Math.floor(Math.random()*pages(i)));render(true)};
+$('swap').onclick=()=>{const t={...src[0]};Object.assign(src[0],src[1]);Object.assign(src[1],t);render(true)};
+
+/* piega trascinabile sulla pagina */
+let drag=false;
+function move(e){
+  const line=$('page').querySelector('.l'); if(!line) return;
+  const ch=parseFloat(getComputedStyle($('page')).fontSize)*.601;
+  const x=(e.clientX-line.getBoundingClientRect().left)/ch;
+  $('fold').value=Math.round(x/cfg.width*100); render(false);
+}
+$('page').onpointerdown=e=>{drag=true;$('page').setPointerCapture(e.pointerId);move(e)};
+$('page').onpointermove=e=>drag&&move(e);
+$('page').onpointerup=$('page').onpointercancel=()=>drag=false;
+
+$('copy').onclick=()=>navigator.clipboard.writeText($('edit').value).then(()=>say('Copiato'),()=>say('Copia non riuscita'));
+$('save').onclick=()=>{
+  if(!$('edit').value.trim()) return say('Niente da aggiungere');
+  cfg.book+=(cfg.book?'\n\n* * *\n\n':'')+$('edit').value; $('book').value=cfg.book; persist(); say('Aggiunto al quaderno');
+};
+[['toA',0],['toB',1]].forEach(([id,i])=>$(id).onclick=()=>{
+  if($('edit').value.trim()) setSource(i,'testo piegato',$('edit').value);
+});
+$('book').value=cfg.book;
+$('book').oninput=()=>{cfg.book=$('book').value;persist()};
+$('dl').onclick=()=>{
+  const a=document.createElement('a');
+  a.href=URL.createObjectURL(new Blob([cfg.book||$('edit').value],{type:'text/plain;charset=utf-8'}));
+  a.download='fold-in.txt'; a.click(); setTimeout(()=>URL.revokeObjectURL(a.href),1000);
+};
+$('clear').onclick=()=>{ if(confirm('Svuotare il quaderno?')){cfg.book='';$('book').value='';persist()} };
+
+render(false);
+document.fonts&&document.fonts.ready.then(fit);
+</script>
+</body>
+</html>
